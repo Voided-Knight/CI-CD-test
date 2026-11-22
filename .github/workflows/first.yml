@@ -26,3 +26,9 @@ jobs:
       run: |
         python Addition.py
         python -m pytest test.py
+        echo "All tests passed! Ready for the next stage."
+    
+    - name: Build image 
+      run: |
+        docker build -t test-image:v1 .
+        
