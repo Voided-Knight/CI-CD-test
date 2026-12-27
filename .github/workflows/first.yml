@@ -3,7 +3,11 @@ name: GitHub Action
 on: [push]
 
 jobs:
-  build:
+  test:
+
+    permissions:
+      contents: read
+      
     runs-on: ubuntu-latest
 
     strategy:
@@ -28,7 +32,42 @@ jobs:
         python -m pytest test.py
         echo "All tests passed! Ready for the next stage."
         echo "Starting Docker build process..."
-    - name: Build image 
+  
+  publish:
+    needs: test
+    
+    if: github.event_name == 'push'
+
+    permissions:
+      contents: read
+      packages: write
+    
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v3
+    - name: Build Docker image
       run: |
-        docker build -t test-image:v1 .
+          IMAGE=ghcr.io/voided-knight/ci-cd-test
+
+          docker build \
+            -t $IMAGE:${{ github.sha }} \
+            -t $IMAGE:latest \
+            .
+          echo "Docker image built successfully." 
+          echo "Logging in to GHCR..."
+        
+    - name: Log in to GHCR
+      uses: docker/login-action@v2
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: Push Docker image
+      run: |
+        IMAGE=ghcr.io/voided-knight/ci-cd-test
+
+        docker push $IMAGE:${{ github.sha }}
+        docker push $IMAGE:latest
         
